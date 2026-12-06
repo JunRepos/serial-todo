@@ -13,15 +13,25 @@ import '../ui/theme.dart';
 import '../widget/notif_sync.dart';
 import 'desk_bridge.dart';
 import 'desk_calendar.dart';
+import 'desk_memo.dart';
 import 'desk_todo.dart';
 
-/// 윈도우 바탕화면 위젯 진입점. 네이티브가 창마다 `--desk=calendar|todo`로 엔진을 띄운다.
+/// 윈도우 바탕화면 위젯 진입점. 네이티브가 창마다 `--desk=calendar|todo|memo`로 엔진을 띄운다.
 /// 캘린더 창이 로그인·동기화를 맡고, 할 일 창은 중계로 데이터를 받는다.
 Future<void> deskMain(List<String> args, {required String url, required String anonKey}) async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('ko');
   DeskNative.init();
-  final role = args.contains('--desk=todo') ? 'todo' : 'calendar';
+  final role = args.contains('--desk=todo')
+      ? 'todo'
+      : args.contains('--desk=memo')
+      ? 'memo'
+      : 'calendar';
+
+  if (role == 'memo') {
+    runApp(_DeskApp(data: NoData(), child: const DeskMemo()));
+    return;
+  }
 
   if (role == 'todo') {
     runApp(_DeskApp(data: RelayData(), child: const DeskTodo()));

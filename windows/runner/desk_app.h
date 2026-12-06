@@ -8,11 +8,13 @@
 
 #include "desk_window.h"
 
-// 바탕화면 위젯 두 개(캘린더·할 일)와 트레이 아이콘을 관리한다.
+// 바탕화면 위젯 세 개(캘린더·할 일·메모)와 트레이 아이콘을 관리한다.
 // 캘린더 창의 Flutter 엔진이 로그인·동기화를 맡고, 할 일 창은
 // "serialtodo/relay" 채널로 데이터를 받아 그린다(두 엔진 사이를 여기서 이어 준다).
 class DeskApp {
  public:
+  static constexpr int kCount = 3;
+
   explicit DeskApp(const std::wstring& data_dir);
   ~DeskApp();
 
@@ -48,10 +50,12 @@ class DeskApp {
   UINT taskbar_created_ = 0;
   bool locked_ = false;
   bool quitting_ = false;
-  bool visible_[2] = {true, true};
-  RECT bounds_[2] = {};
-  bool has_bounds_[2] = {false, false};
-  std::unique_ptr<DeskWindow> windows_[2];
+  bool visible_[kCount] = {true, true, true};
+  RECT bounds_[kCount] = {};
+  bool has_bounds_[kCount] = {false, false, false};
+  // 창 투명도(30~100 %)
+  int opacity_[kCount] = {100, 100, 100};
+  std::unique_ptr<DeskWindow> windows_[kCount];
 };
 
 #endif  // RUNNER_DESK_APP_H_

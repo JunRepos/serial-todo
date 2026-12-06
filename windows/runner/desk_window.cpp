@@ -27,7 +27,7 @@ DeskWindow::DeskWindow(DeskApp* app, std::string id)
 DeskWindow::~DeskWindow() { Destroy(); }
 
 bool DeskWindow::Create(const flutter::DartProject& project,
-                        const RECT& bounds, bool visible) {
+                        const RECT& bounds, bool visible, int opacity) {
   static bool registered = false;
   if (!registered) {
     WNDCLASSW wc{};
@@ -44,14 +44,17 @@ bool DeskWindow::Create(const flutter::DartProject& project,
 
   // 소유자를 바탕화면 창(Progman)으로 두면 '바탕 화면 보기'에도 숨지 않는다.
   HWND desktop = FindWindowW(L"Progman", nullptr);
-  const std::wstring title = id_ == "calendar" ? L"할일이많아 캘린더"
-                                               : L"할일이많아 할 일";
+  const std::wstring title =
+      id_ == "calendar" ? L"할일이많아 캘린더"
+                        : (id_ == "memo" ? L"할일이많아 메모" : L"할일이많아 할 일");
   hwnd_ = CreateWindowExW(
       WS_EX_TOOLWINDOW, kClassName, title.c_str(),
       WS_POPUP | WS_THICKFRAME | WS_CLIPCHILDREN, bounds.left, bounds.top,
       bounds.right - bounds.left, bounds.bottom - bounds.top, desktop, nullptr,
       GetModuleHandle(nullptr), this);
   if (!hwnd_) return false;
+
+  SetOpacity(opacity);
 
   // Windows 11: 둥근 모서리
   DWORD corner = 2;  // DWMWCP_ROUND
@@ -123,6 +126,26 @@ bool DeskWindow::IsVisible() const {
   return hwnd_ && IsWindowVisible(hwnd_);
 }
 
+void DeskWindow::SetOpacity(int percent) {
+  if (percent < 30) percent = 30;
+  if (percent > 100) percent = 100;
+  opacity_ = percent;
+  if (!hwnd_) return;
+  const LONG_PTR ex = GetWindowLongPtr(hwnd_, GWL_EXSTYLE);
+  if (percent >= 100) {
+    // 불투명이면 겹침 창 속성을 떼어 그리기 부담을 없앤다.
+    if (ex & WS_EX_LAYERED) {
+      SetWindowLongPtr(hwnd_, GWL_EXSTYLE, ex & ~WS_EX_LAYERED);
+    }
+    return;
+  }
+  if (!(ex & WS_EX_LAYERED)) {
+    SetWindowLongPtr(hwnd_, GWL_EXSTYLE, ex | WS_EX_LAYERED);
+  }
+  SetLayeredWindowAttributes(hwnd_, 0, static_cast<BYTE>(255 * percent / 100),
+                             LWA_ALPHA);
+}
+
 void DeskWindow::NotifyLocked(bool locked) {
   if (channel_) {
     channel_->InvokeMethod(
@@ -166,6 +189,15 @@ void DeskWindow::HandleMethod(
     result->Success();
     ShellExecuteW(nullptr, L"open", L"https://junrepos.github.io/serial-todo/",
                   nullptr, nullptr, SW_SHOWNORMAL);
+  } else if (m == "setOpacity") {
+    const auto* percent = std::get_if<int32_t>(call.arguments());
+    result->Success();
+    if (percent) {
+      SetOpacity(*percent);
+      app_->SaveState();
+    }
+  } else if (m == "getOpacity") {
+    result->Success(flutter::EncodableValue(opacity_));
   } else if (m == "isLocked") {
     result->Success(flutter::EncodableValue(app_->locked()));
   } else if (m == "activate") {

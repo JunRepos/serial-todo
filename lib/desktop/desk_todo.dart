@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../logic/graph.dart';
 import '../models/item.dart';
@@ -11,6 +10,7 @@ import 'desk_bridge.dart';
 import 'desk_calendar.dart';
 import 'desk_frame.dart';
 import 'desk_main.dart';
+import 'desk_store.dart';
 
 /// 바탕화면 할 일 목록: ★오늘 · 바로 할 수 있음 · 계열(목표별로 접고 펴기) · 오늘 끝냄
 class DeskTodo extends StatefulWidget {
@@ -26,23 +26,14 @@ class _DeskTodoState extends State<DeskTodo> {
   bool _showDone = false;
 
   /// 펼쳐 둔 것들: 목표 id, 접은 프로젝트는 '-id', 접은 구역은 '#이름'
-  static const _kOpen = 'desk_todo_open';
-  final _open = <String>{};
-  SharedPreferences? _prefs;
-
-  @override
-  void initState() {
-    super.initState();
-    SharedPreferences.getInstance().then((p) {
-      _prefs = p;
-      final saved = p.getStringList(_kOpen);
-      if (saved != null && mounted) setState(() => _open.addAll(saved));
-    }, onError: (_) {});
-  }
+  // 이 창은 shared_preferences를 쓰지 않는다(캘린더 창의 저장 내용을 덮어쓰게 된다)
+  static const _kOpen = 'open';
+  final _store = DeskStore('todo');
+  late final _open = _store.getList(_kOpen).toSet();
 
   void _flip(String key) {
     setState(() => _open.contains(key) ? _open.remove(key) : _open.add(key));
-    _prefs?.setStringList(_kOpen, _open.toList());
+    _store.set(_kOpen, _open.toList());
   }
 
   /// 목표 하나를 펼친 내용: 프로젝트는 접을 수 있는 소제목, 액션은 들여쓴 줄

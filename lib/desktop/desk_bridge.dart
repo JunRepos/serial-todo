@@ -16,6 +16,7 @@ class DeskNative {
       if (call.method == 'locked') locked.value = call.arguments == true;
     });
     _ch.invokeMethod<bool>('isLocked').then((v) => locked.value = v ?? false, onError: (_) {});
+    _ch.invokeMethod<int>('getOpacity').then((v) => opacity.value = v ?? 100, onError: (_) {});
   }
 
   static Future<void> _call(String m, [Object? a]) async {
@@ -32,6 +33,14 @@ class DeskNative {
   static Future<void> show(String id) => _call('show', id);
   static Future<void> openWeb() => _call('openWeb');
   static Future<void> activate() => _call('activate');
+
+  /// 이 창의 투명도(30~100 %). 네이티브가 창마다 기억하고, 시작할 때 읽어 온다.
+  static final opacity = ValueNotifier<int>(100);
+
+  static Future<void> setOpacity(int percent) {
+    opacity.value = percent.clamp(30, 100);
+    return _call('setOpacity', opacity.value);
+  }
 }
 
 /// 두 위젯 창(엔진) 사이의 메시지. 네이티브가 반대쪽 창으로 그대로 전달한다.
@@ -145,4 +154,26 @@ class RelayData extends DeskData {
 
   @override
   void refresh() => _act('refresh', const {});
+}
+
+/// 할 일 데이터를 쓰지 않는 창(메모)용 빈 데이터.
+class NoData extends DeskData {
+  @override
+  Graph get graph => Graph(const []);
+  @override
+  bool get signedIn => true;
+  @override
+  bool get ready => true;
+  @override
+  DeskSync get sync => DeskSync.synced;
+  @override
+  int get pending => 0;
+  @override
+  void toggleDone(String id) {}
+  @override
+  void toggleToday(String id) {}
+  @override
+  void add(String title, {String? due, bool today = false, bool event = false}) {}
+  @override
+  void refresh() {}
 }

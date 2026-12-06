@@ -5,6 +5,8 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:serial_todo/desktop/desk_bridge.dart';
 import 'package:serial_todo/desktop/desk_calendar.dart';
 import 'package:serial_todo/desktop/desk_main.dart';
+import 'package:serial_todo/desktop/desk_memo.dart';
+import 'package:serial_todo/desktop/desk_store.dart';
 import 'package:serial_todo/desktop/desk_todo.dart';
 import 'package:serial_todo/logic/graph.dart';
 import 'package:serial_todo/models/item.dart';
@@ -199,6 +201,39 @@ void main() {
     await t.tap(find.text('예약'));
     await t.pump();
     expect(find.text('숙소'), findsNothing);
+  });
+
+  testWidgets('메모 창: 적으면 저장되고, 색을 바꿀 수 있고, 투명도 버튼이 있다', (t) async {
+    t.view.physicalSize = const Size(280, 280);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final store = DeskStore('memo-test');
+    await t.pumpWidget(_wrap(NoData(), DeskMemo(store: store), Brightness.light));
+    await t.pump();
+    expect(find.text('메모'), findsOneWidget);
+    expect(find.byTooltip('투명도'), findsOneWidget);
+
+    await t.enterText(find.byType(TextField), '우유 사기\n학부모 전화');
+    await t.pump(const Duration(milliseconds: 500));
+    expect(store.get<String>('text'), '우유 사기\n학부모 전화');
+
+    await t.tap(find.byTooltip('메모지 색'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('분홍'));
+    await t.pumpAndSettle();
+    expect(store.get<int>('color'), 2);
+
+    // 다시 열면 적어 둔 내용과 색이 그대로
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(_wrap(NoData(), DeskMemo(store: store), Brightness.dark));
+    await t.pump();
+    expect(find.text('우유 사기\n학부모 전화'), findsOneWidget);
+
+    // 투명도 조절 창
+    await t.tap(find.byTooltip('투명도'));
+    await t.pumpAndSettle();
+    expect(find.text('100%'), findsOneWidget);
+    expect(find.byType(Slider), findsOneWidget);
   });
 
   testWidgets('로그인 전: 할 일 창은 캘린더 창으로 안내', (t) async {

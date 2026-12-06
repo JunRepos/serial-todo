@@ -25,14 +25,16 @@ constexpr UINT_PTR kRecreateTimer = 1;
 enum MenuId : UINT {
   kMenuCalendar = 1,
   kMenuTodo,
+  kMenuMemo,
   kMenuLock,
   kMenuAutoStart,
   kMenuWeb,
   kMenuQuit,
 };
 
-const char* const kIds[2] = {"calendar", "todo"};
-const wchar_t* const kSections[2] = {L"calendar", L"todo"};
+const char* const kIds[DeskApp::kCount] = {"calendar", "todo", "memo"};
+const wchar_t* const kSections[DeskApp::kCount] = {L"calendar", L"todo",
+                                                   L"memo"};
 
 int ReadInt(const std::wstring& ini, const wchar_t* section,
             const wchar_t* key, int fallback) {
@@ -81,6 +83,7 @@ bool DeskApp::Start() {
   // 캘린더(로그인·동기화 담당)를 먼저 띄운다.
   if (!CreateDesk(0)) return false;
   CreateDesk(1);
+  CreateDesk(2);
   return true;
 }
 
@@ -105,7 +108,9 @@ bool DeskApp::CreateDesk(int index) {
       {std::string("--desk=") + kIds[index]});
   auto window = std::make_unique<DeskWindow>(this, kIds[index]);
   RECT r = has_bounds_[index] ? bounds_[index] : DefaultBounds(index);
-  if (!window->Create(project, r, visible_[index])) return false;
+  if (!window->Create(project, r, visible_[index], opacity_[index])) {
+    return false;
+  }
   windows_[index] = std::move(window);
   windows_[index]->NotifyLocked(locked_);
   return true;
@@ -123,13 +128,19 @@ RECT DeskApp::DefaultBounds(int index) const {
   const int top = work.top + margin;
   if (index == 0) return {cal_x, top, cal_x + cal_w, top + cal_h};
   const int x = cal_x - margin - todo_w;
-  return {x, top, x + todo_w, top + todo_h};
+  if (index == 1) return {x, top, x + todo_w, top + todo_h};
+  // 메모: 할 일 창 왼쪽에 작은 정사각형
+  const int memo = static_cast<int>(280 * s);
+  const int mx = x - margin - memo;
+  return {mx, top, mx + memo, top + memo};
 }
 
 void DeskApp::LoadState() {
   locked_ = ReadInt(ini_path_, L"desk", L"locked", 0) != 0;
-  for (int i = 0; i < 2; i++) {
+  for (int i = 0; i < kCount; i++) {
     visible_[i] = ReadInt(ini_path_, kSections[i], L"visible", 1) != 0;
+    const int op = ReadInt(ini_path_, kSections[i], L"opacity", 100);
+    opacity_[i] = op < 30 ? 30 : (op > 100 ? 100 : op);
     const int w = ReadInt(ini_path_, kSections[i], L"w", 0);
     const int h = ReadInt(ini_path_, kSections[i], L"h", 0);
     if (w > 0 && h > 0) {
@@ -148,9 +159,11 @@ void DeskApp::LoadState() {
 void DeskApp::SaveState() {
   if (ini_path_.empty()) return;
   WriteInt(ini_path_, L"desk", L"locked", locked_ ? 1 : 0);
-  for (int i = 0; i < 2; i++) {
+  for (int i = 0; i < kCount; i++) {
     auto& w = windows_[i];
     if (!w || !w->hwnd()) continue;
+    opacity_[i] = w->opacity();
+    WriteInt(ini_path_, kSections[i], L"opacity", opacity_[i]);
     RECT r;
     GetWindowRect(w->hwnd(), &r);
     bounds_[i] = r;
@@ -172,7 +185,7 @@ void DeskApp::Relay(DeskWindow* from, const uint8_t* message, size_t size) {
 }
 
 void DeskApp::ShowWindowById(const std::string& id) {
-  for (int i = 0; i < 2; i++) {
+  for (int i = 0; i < kCount; i++) {
     if (id == kIds[i] && windows_[i]) {
       windows_[i]->SetVisible(true);
       visible_[i] = true;
@@ -208,6 +221,8 @@ void DeskApp::ShowTrayMenu() {
   const bool todo = windows_[1] && windows_[1]->IsVisible();
   AppendMenuW(menu, check(cal), kMenuCalendar, L"캘린더 보이기");
   AppendMenuW(menu, check(todo), kMenuTodo, L"할 일 목록 보이기");
+  const bool memo = windows_[2] && windows_[2]->IsVisible();
+  AppendMenuW(menu, check(memo), kMenuMemo, L"메모 보이기");
   AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
   AppendMenuW(menu, check(locked_), kMenuLock, L"위치 고정");
   AppendMenuW(menu, check(AutoStartEnabled()), kMenuAutoStart,
@@ -226,8 +241,9 @@ void DeskApp::ShowTrayMenu() {
 
   switch (cmd) {
     case kMenuCalendar:
-    case kMenuTodo: {
-      const int i = cmd == kMenuCalendar ? 0 : 1;
+    case kMenuTodo:
+    case kMenuMemo: {
+      const int i = cmd == kMenuCalendar ? 0 : (cmd == kMenuTodo ? 1 : 2);
       if (windows_[i]) windows_[i]->SetVisible(!windows_[i]->IsVisible());
       SaveState();
       break;
@@ -314,18 +330,20 @@ LRESULT DeskApp::HandleMessage(UINT message, WPARAM wparam, LPARAM lparam) {
         case WM_LBUTTONDBLCLK:
           ShowWindowById("calendar");
           ShowWindowById("todo");
+          ShowWindowById("memo");
           break;
       }
       return 0;
     case WM_SHOW_ALL:
       ShowWindowById("calendar");
       ShowWindowById("todo");
+      ShowWindowById("memo");
       return 0;
     case WM_TIMER:
       if (wparam == kRecreateTimer) {
         if (!FindWindowW(L"Progman", nullptr)) return 0;  // 아직 준비 안 됨
         KillTimer(msg_hwnd_, kRecreateTimer);
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < kCount; i++) {
           if (!windows_[i] || !windows_[i]->hwnd()) {
             windows_[i] = nullptr;
             CreateDesk(i);

@@ -6,7 +6,21 @@ import 'desk_main.dart';
 
 /// 위젯 창의 틀: 머리줄을 끌어 옮기고, 오른쪽 아래 모서리로 크기를 바꾼다.
 class DeskFrame extends StatelessWidget {
-  const DeskFrame({super.key, required this.title, this.subtitle, this.actions = const [], required this.child});
+  const DeskFrame({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.actions = const [],
+    required this.child,
+    this.background,
+    this.showSync = true,
+  });
+
+  /// 창 바탕색 (없으면 테마 바탕)
+  final Color? background;
+
+  /// 동기화 상태 점을 보일지 (메모 창은 쓰지 않는다)
+  final bool showSync;
 
   final Widget title;
   final Widget? subtitle;
@@ -17,7 +31,7 @@ class DeskFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: scheme.surface,
+      backgroundColor: background ?? scheme.surface,
       body: DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.6))),
@@ -58,7 +72,8 @@ class DeskFrame extends StatelessWidget {
                               ),
                             ),
                             ...actions,
-                            const SyncDot(),
+                            const _OpacityButton(),
+                            if (showSync) const SyncDot(),
                             _HeaderButton(icon: Icons.close, tooltip: '숨기기 (트레이 아이콘에서 다시 열기)', onTap: DeskNative.hide),
                           ],
                         ),
@@ -91,6 +106,64 @@ class _HeaderButton extends StatelessWidget {
     iconSize: 18,
     color: Tone.muted(context),
     icon: Icon(icon),
+  );
+}
+
+/// 창 투명도 조절: 누르면 작은 창이 떠서 밀어 조절한다. 값은 창마다 기억된다.
+class _OpacityButton extends StatelessWidget {
+  const _OpacityButton();
+
+  @override
+  Widget build(BuildContext context) => _HeaderButton(
+    icon: Icons.opacity,
+    tooltip: '투명도',
+    onTap: () {
+      var value = DeskNative.opacity.value.toDouble();
+      showDialog<void>(
+        context: context,
+        barrierColor: Colors.transparent,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setS) => Dialog(
+            alignment: Alignment.topCenter,
+            insetPadding: const EdgeInsets.fromLTRB(12, 44, 12, 12),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+              // 메모 내용을 가리지 않게 한 줄 높이로만
+              child: SizedBox(
+                height: 44,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 44,
+                      child: Text('${value.round()}%', style: const TextStyle(fontWeight: FontWeight.w600)),
+                    ),
+                    Flexible(
+                      child: Slider(
+                        value: value,
+                        min: 30,
+                        max: 100,
+                        divisions: 14,
+                        onChanged: (v) {
+                          setS(() => value = v);
+                          DeskNative.setOpacity(v.round());
+                        },
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: '닫기',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.check, size: 18),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
   );
 }
 
