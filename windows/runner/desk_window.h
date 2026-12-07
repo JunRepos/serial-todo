@@ -7,6 +7,7 @@
 #include <flutter/method_channel.h>
 #include <windows.h>
 
+#include <deque>
 #include <memory>
 #include <string>
 
@@ -35,6 +36,10 @@ class DeskWindow {
 
   // 창 전체 투명도(30~100 %). 100이면 불투명.
   void SetOpacity(int percent);
+
+  // 메시지 루프가 지금 꺼내서 처리 중인 메시지(없으면 nullptr).
+  // 큐에서 온 진짜 키 입력과, 엔진이 다시 보낸 키 메시지를 구분하는 데 쓴다.
+  static void SetCurrentMessage(const MSG* message);
   int opacity() const { return opacity_; }
 
  private:
@@ -46,6 +51,14 @@ class DeskWindow {
       std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
   void StartSysCommand(WPARAM command);
 
+  // 한글 입력이 뒤섞이지 않게 Flutter 화면 창의 메시지를 먼저 본다(아래 설명 참고).
+  static LRESULT CALLBACK ViewProc(HWND hwnd, UINT message, WPARAM wparam,
+                                   LPARAM lparam) noexcept;
+  void HookView();
+  void UnhookView();
+  void TrackKey(UINT message, WPARAM wparam, LPARAM lparam);
+  void DrainPendingKeys();
+
   DeskApp* app_;
   std::string id_;
   HWND hwnd_ = nullptr;
@@ -53,6 +66,14 @@ class DeskWindow {
   bool want_visible_ = true;
   bool destroying_ = false;
   int opacity_ = 100;
+  WNDPROC view_proc_ = nullptr;
+  // 엔진에 넘겼지만 아직 처리가 끝났는지 모르는 일반 키(가상 키 코드, 넘긴 시각)
+  struct PendingKey {
+    WPARAM key;
+    ULONGLONG at;
+  };
+  std::deque<PendingKey> pending_keys_;
+  bool draining_ = false;
   std::unique_ptr<flutter::FlutterViewController> controller_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
 };

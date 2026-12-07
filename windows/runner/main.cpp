@@ -33,8 +33,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     } else {
       ::MSG msg;
       while (::GetMessage(&msg, nullptr, 0, 0)) {
+        // 위젯 창이 '큐에서 온 진짜 키 입력'을 알아볼 수 있게 알려 준다.
+        DeskWindow::SetCurrentMessage(&msg);
         ::TranslateMessage(&msg);
         ::DispatchMessage(&msg);
+        DeskWindow::SetCurrentMessage(nullptr);
       }
     }
   }
