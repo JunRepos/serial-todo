@@ -1,0 +1,30 @@
+name: Keep Supabase awake
+
+# 무료 Supabase 프로젝트는 일주일쯤 요청이 없으면 일시중지된다.
+# 하루에 한 번 가벼운 조회를 보내 멈추지 않게 한다.
+on:
+  schedule:
+    - cron: '17 21 * * *' # 매일 06:17 (한국 시간)
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping database
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          # 데이터베이스까지 닿는 조회 한 번. 로그인하지 않았으므로 결과는 빈 목록이다.
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 --retry 3 --retry-delay 20 --retry-all-errors \
+            "$SUPABASE_URL/rest/v1/items?select=id&limit=1" \
+            -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $SUPABASE_ANON_KEY") || code=000
+          echo "HTTP $code"
+          if [ "$code" != "200" ]; then
+            echo "::error::Supabase가 응답하지 않습니다(HTTP $code). 프로젝트가 일시중지됐다면 대시보드에서 Resume project를 누르세요."
+            exit 1
+          fi
