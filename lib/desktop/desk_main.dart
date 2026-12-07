@@ -29,7 +29,14 @@ Future<void> deskMain(List<String> args, {required String url, required String a
       : 'calendar';
 
   if (role == 'memo') {
-    runApp(_DeskApp(data: NoData(), child: const DeskMemo()));
+    // 여러 장일 때 어느 메모인지: --memo=memo, memo2, memo3 ... (장마다 저장 파일이 따로다)
+    final name = args.firstWhere((a) => a.startsWith('--memo='), orElse: () => '--memo=memo').substring(7);
+    runApp(
+      _DeskApp(
+        data: NoData(),
+        child: DeskMemo(name: name),
+      ),
+    );
     return;
   }
 

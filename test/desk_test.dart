@@ -7,6 +7,7 @@ import 'package:serial_todo/desktop/desk_calendar.dart';
 import 'package:serial_todo/desktop/desk_main.dart';
 import 'package:serial_todo/desktop/desk_memo.dart';
 import 'package:serial_todo/desktop/desk_store.dart';
+import 'package:serial_todo/desktop/memo_markdown.dart';
 import 'package:serial_todo/desktop/desk_todo.dart';
 import 'package:serial_todo/logic/graph.dart';
 import 'package:serial_todo/models/item.dart';
@@ -203,37 +204,92 @@ void main() {
     expect(find.text('숙소'), findsNothing);
   });
 
-  testWidgets('메모 창: 적으면 저장되고, 색을 바꿀 수 있고, 투명도 버튼이 있다', (t) async {
-    t.view.physicalSize = const Size(280, 280);
+  testWidgets('메모 창: 적으면 저장되고, 마크다운으로 보이고, 체크박스를 누를 수 있다', (t) async {
+    t.view.physicalSize = const Size(300, 320);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final store = DeskStore('memo-test');
     await t.pumpWidget(_wrap(NoData(), DeskMemo(store: store), Brightness.light));
     await t.pump();
-    expect(find.text('메모'), findsOneWidget);
+    // 비어 있으면 바로 적을 수 있다
+    expect(find.byType(TextField), findsOneWidget);
     expect(find.byTooltip('투명도'), findsOneWidget);
+    expect(find.byTooltip('새 메모'), findsOneWidget);
 
-    await t.enterText(find.byType(TextField), '우유 사기\n학부모 전화');
+    const text = '# 오늘\n- [ ] 우유 사기\n- [x] 학부모 전화\n**급식** 12:10';
+    await t.enterText(find.byType(TextField), text);
     await t.pump(const Duration(milliseconds: 500));
-    expect(store.get<String>('text'), '우유 사기\n학부모 전화');
+    expect(store.get<String>('text'), text);
 
-    await t.tap(find.byTooltip('메모지 색'));
+    // 다 적으면 꾸며 보기: 기호는 사라지고 첫 줄이 창 제목이 된다
+    await t.tap(find.byTooltip('다 적었어요 (Esc)'));
+    await t.pump();
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('오늘'), findsNWidgets(2)); // 창 제목 + 본문 제목
+    expect(find.textContaining('#'), findsNothing);
+    expect(find.byIcon(Icons.check_box), findsOneWidget);
+    expect(find.byIcon(Icons.check_box_outline_blank), findsOneWidget);
+
+    // 체크박스를 누르면 원문이 바뀌어 저장된다
+    await t.tap(find.byIcon(Icons.check_box_outline_blank));
+    await t.pump();
+    expect(store.get<String>('text'), contains('- [x] 우유 사기'));
+    expect(find.byIcon(Icons.check_box), findsNWidgets(2));
+
+    // 색 바꾸기
+    await t.tap(find.byTooltip('색 · 글자 크기 · 없애기'));
     await t.pumpAndSettle();
     await t.tap(find.text('분홍'));
     await t.pumpAndSettle();
     expect(store.get<int>('color'), 2);
 
-    // 다시 열면 적어 둔 내용과 색이 그대로
+    // 글을 누르면 다시 고치기
+    await t.tap(find.textContaining('급식'));
+    await t.pump();
+    expect(find.byType(TextField), findsOneWidget);
+
+    // 다시 열면 적어 둔 내용이 꾸며 보기로
     await t.pumpWidget(const SizedBox());
     await t.pumpWidget(_wrap(NoData(), DeskMemo(store: store), Brightness.dark));
     await t.pump();
-    expect(find.text('우유 사기\n학부모 전화'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byIcon(Icons.check_box), findsNWidgets(2));
 
     // 투명도 조절 창
     await t.tap(find.byTooltip('투명도'));
     await t.pumpAndSettle();
     expect(find.text('100%'), findsOneWidget);
     expect(find.byType(Slider), findsOneWidget);
+  });
+
+  test('메모 마크다운: 체크박스 켜고 끄기는 그 줄만 바꾼다', () {
+    const src = '할 일\n- [ ] 하나\n  - [x] 둘\n- 셋';
+    expect(MemoMarkdown.toggled(src, 1), '할 일\n- [x] 하나\n  - [x] 둘\n- 셋');
+    expect(MemoMarkdown.toggled(src, 2), '할 일\n- [ ] 하나\n  - [ ] 둘\n- 셋');
+    expect(MemoMarkdown.toggled(src, 3), src); // 체크박스가 아닌 줄은 그대로
+    expect(MemoMarkdown.toggled(src, 9), src);
+  });
+
+  testWidgets('메모 마크다운: 목록·굵게·코드·인용·구분선이 넘침 없이 그려진다', (t) async {
+    t.view.physicalSize = const Size(240, 400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    const text =
+        '## 제목\n1. 첫째 **굵게** *기울임* ~~지움~~ `코드`\n- 아주아주아주아주아주 긴 목록 항목이 창 너비를 넘어가면 줄이 바뀐다\n'
+        '  - 안쪽\n> 인용\n---\n```\nprint(1)\n```\n[링크](https://example.com) 끝';
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: MemoMarkdown(text: text, style: const TextStyle(fontSize: 15)),
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('굵게', findRichText: true), findsOneWidget);
+    expect(find.text('print(1)'), findsOneWidget);
+    expect(find.textContaining('**', findRichText: true), findsNothing);
+    expect(find.textContaining('example.com', findRichText: true), findsNothing);
   });
 
   testWidgets('로그인 전: 할 일 창은 캘린더 창으로 안내', (t) async {

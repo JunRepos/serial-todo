@@ -46,7 +46,7 @@ bool DeskWindow::Create(const flutter::DartProject& project,
   HWND desktop = FindWindowW(L"Progman", nullptr);
   const std::wstring title =
       id_ == "calendar" ? L"할일이많아 캘린더"
-                        : (id_ == "memo" ? L"할일이많아 메모" : L"할일이많아 할 일");
+                        : (id_ == "todo" ? L"할일이많아 할 일" : L"할일이많아 메모");
   hwnd_ = CreateWindowExW(
       WS_EX_TOOLWINDOW, kClassName, title.c_str(),
       WS_POPUP | WS_THICKFRAME | WS_CLIPCHILDREN, bounds.left, bounds.top,
@@ -189,6 +189,13 @@ void DeskWindow::HandleMethod(
     result->Success();
     ShellExecuteW(nullptr, L"open", L"https://junrepos.github.io/serial-todo/",
                   nullptr, nullptr, SW_SHOWNORMAL);
+  } else if (m == "newMemo") {
+    result->Success();
+    app_->NewMemo(this);
+  } else if (m == "deleteMemo") {
+    // 이 창을 없앤다. 지금은 이 창의 호출을 처리하는 중이라 앱이 조금 뒤에 실행한다.
+    result->Success();
+    app_->RequestDeleteMemo(this);
   } else if (m == "setOpacity") {
     const auto* percent = std::get_if<int32_t>(call.arguments());
     result->Success();

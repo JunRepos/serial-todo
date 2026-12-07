@@ -34,6 +34,12 @@ class DeskNative {
   static Future<void> openWeb() => _call('openWeb');
   static Future<void> activate() => _call('activate');
 
+  /// 메모 한 장 더 (이 창 옆에 뜬다)
+  static Future<void> newMemo() => _call('newMemo');
+
+  /// 이 메모 창을 없앤다
+  static Future<void> deleteMemo() => _call('deleteMemo');
+
   /// 이 창의 투명도(30~100 %). 네이티브가 창마다 기억하고, 시작할 때 읽어 온다.
   static final opacity = ValueNotifier<int>(100);
 

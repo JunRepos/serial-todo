@@ -26,6 +26,16 @@ class DeskStore {
   File? _file;
   final Map<String, dynamic> _data = {};
 
+  /// 파일째 지운다 (메모를 없앨 때)
+  void delete() {
+    _data.clear();
+    try {
+      if (_file?.existsSync() ?? false) _file!.deleteSync();
+    } catch (e) {
+      debugPrint('desk store delete failed: $e');
+    }
+  }
+
   T? get<T>(String key) => _data[key] is T ? _data[key] as T : null;
 
   List<String> getList(String key) => [for (final e in (_data[key] as List? ?? const [])) e.toString()];
