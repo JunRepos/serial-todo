@@ -89,6 +89,14 @@ class _AuthPageState extends State<AuthPage> {
 
   String _msg(AuthException e) {
     final m = e.message.toLowerCase();
+    // 서버에 닿지 못한 경우(인터넷·DNS 문제, 서버 중지). 주소에 'password'가 들어 있어 아래 조건에 걸리지 않게 먼저 본다.
+    if (e is AuthRetryableFetchException ||
+        m.contains('socketexception') ||
+        m.contains('failed host lookup') ||
+        m.contains('clientexception') ||
+        m.contains('failed to fetch')) {
+      return '서버에 연결할 수 없습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 해 주세요.';
+    }
     if (m.contains('invalid login')) return '이메일 또는 비밀번호가 맞지 않습니다.';
     if (m.contains('rate limit') || m.contains('security purposes')) return '요청이 너무 잦아요. 잠시 뒤에 다시 해 주세요.';
     if (m.contains('already registered')) return '이미 가입된 이메일입니다. 로그인하세요.';
