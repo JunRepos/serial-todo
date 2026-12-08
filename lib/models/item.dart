@@ -74,6 +74,9 @@ class Item {
   String get location => attr('loc') ?? '';
   int? get remindMinutes => int.tryParse(attr('rem') ?? '');
 
+  /// 일정 색 이름(c=orange 등). 없으면 기본색.
+  String? get colorKey => attr('c');
+
   /// 달력 칸에 쓰는 한 줄: 시각이 있으면 앞에 붙인다
   String get chipTitle => startTime == null ? title : '$startTime $title';
 

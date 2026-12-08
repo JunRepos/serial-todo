@@ -165,6 +165,8 @@ class RepoData extends DeskData {
             if (id != null) repo.toggleDone(id);
           case 'toggleToday':
             if (id != null) repo.toggleToday(id);
+          case 'setDue':
+            if (id != null) repo.setDue(id, m['due'] as String?);
           case 'add':
             add(
               m['title'] as String? ?? '',
@@ -184,6 +186,8 @@ class RepoData extends DeskData {
   void toggleDone(String id) => repo.toggleDone(id);
   @override
   void toggleToday(String id) => repo.toggleToday(id);
+  @override
+  void setDue(String id, String? due) => repo.setDue(id, due);
   @override
   void add(String title, {String? due, bool today = false, bool event = false}) {
     if (event && due != null) {

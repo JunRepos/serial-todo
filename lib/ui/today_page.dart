@@ -36,7 +36,7 @@ class TodayPage extends StatelessWidget {
                 width: 4,
                 height: 28,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary,
+                  color: eventColor(context, e.colorKey),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),

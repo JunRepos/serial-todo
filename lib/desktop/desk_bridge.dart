@@ -80,6 +80,9 @@ abstract class DeskData extends ChangeNotifier {
   void toggleDone(String id);
   void toggleToday(String id);
 
+  /// 할 일의 날짜(마감)를 정하거나 지운다
+  void setDue(String id, String? due);
+
   /// [event]가 true면 [due] 날짜의 일정으로, 아니면 할 일로 추가한다.
   void add(String title, {String? due, bool today = false, bool event = false});
   void refresh();
@@ -155,6 +158,17 @@ class RelayData extends DeskData {
   }
 
   @override
+  void setDue(String id, String? due) {
+    final it = _graph[id];
+    if (it != null) {
+      it.due = due;
+      _graph = Graph(_graph.all.toList());
+      notifyListeners();
+    }
+    _act('setDue', {'id': id, 'due': due});
+  }
+
+  @override
   void add(String title, {String? due, bool today = false, bool event = false}) =>
       _act('add', {'title': title, 'due': due, 'today': today, 'event': event});
 
@@ -178,6 +192,8 @@ class NoData extends DeskData {
   void toggleDone(String id) {}
   @override
   void toggleToday(String id) {}
+  @override
+  void setDue(String id, String? due) {}
   @override
   void add(String title, {String? due, bool today = false, bool event = false}) {}
   @override

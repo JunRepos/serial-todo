@@ -40,6 +40,7 @@ class _EventEditorState extends State<_EventEditor> {
   DateTime? _endDate;
   TimeOfDay? _start, _end;
   int? _remind;
+  String _colorKey = '';
   bool _loaded = false;
 
   static TimeOfDay? _parse(String? s) {
@@ -68,6 +69,7 @@ class _EventEditorState extends State<_EventEditor> {
     _start = _parse(it.startTime);
     _end = _parse(it.endTime);
     _remind = it.remindMinutes;
+    _colorKey = it.colorKey ?? '';
   }
 
   @override
@@ -143,6 +145,7 @@ class _EventEditorState extends State<_EventEditor> {
         'end': _endDate == null ? null : dateKey(_endDate!),
         'loc': _loc.text.trim(),
         'rem': _remind?.toString(),
+        'c': _colorKey,
       },
     );
     if (_remind != null) await NotifSync.askPermission();
@@ -187,7 +190,7 @@ class _EventEditorState extends State<_EventEditor> {
           children: [
             Row(
               children: [
-                Badge2('일정', color: scheme.primary, filled: true),
+                Badge2('일정', color: eventColor(context, _colorKey), filled: true),
                 const Spacer(),
                 TextButton(onPressed: () => Navigator.pop(context), child: const Text('취소')),
                 const SizedBox(width: 4),
@@ -297,6 +300,43 @@ class _EventEditorState extends State<_EventEditor> {
                   style: TextStyle(fontSize: 12, color: Tone.muted(context)),
                 ),
               ),
+            line(
+              Icons.palette_outlined,
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                children: [
+                  for (final c in eventColors)
+                    Tooltip(
+                      message: c.$2,
+                      child: InkResponse(
+                        radius: 22,
+                        onTap: () => setState(() => _colorKey = c.$1),
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: _colorKey == c.$1 ? scheme.onSurface : Colors.transparent,
+                              width: 2,
+                            ),
+                          ),
+                          child: Container(
+                            width: 22,
+                            height: 22,
+                            decoration: BoxDecoration(color: eventColor(context, c.$1), shape: BoxShape.circle),
+                            child: _colorKey == c.$1
+                                ? Icon(Icons.check, size: 14, color: onColor(eventColor(context, c.$1)))
+                                : null,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
             line(
               Icons.notes_rounded,
               TextField(

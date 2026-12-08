@@ -33,6 +33,16 @@ class CalendarPageState extends State<CalendarPage> {
     selected = DateTime(n.year, n.month, n.day);
   }
 
+  bool _loadedPrefs = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loadedPrefs) return;
+    _loadedPrefs = true;
+    showCalTasks.value = AppScope.prefsOf(context).getBool(kShowCalTasks) ?? true;
+  }
+
   /// 달을 넘기면 선택한 날도 그 달로 옮긴다(보이지 않는 날에 추가되지 않도록)
   void _shift(int m) => setState(() {
     _month = DateTime(_month.year, _month.month + m);
@@ -80,18 +90,31 @@ class CalendarPageState extends State<CalendarPage> {
           ],
         ),
       ),
-      if (noDue.isNotEmpty)
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: ActionChip(
-              avatar: const Icon(Icons.event_busy, size: 18),
-              label: Text('마감 없는 항목 ${noDue.length}개'),
-              onPressed: () => _showNoDue(context, g, noDue),
-            ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Wrap(
+            spacing: 8,
+            children: [
+              FilterChip(
+                label: const Text('할 일 표시'),
+                selected: showCalTasks.value,
+                onSelected: (v) {
+                  setState(() => showCalTasks.value = v);
+                  AppScope.prefsOf(context).setBool(kShowCalTasks, v);
+                },
+              ),
+              if (noDue.isNotEmpty)
+                ActionChip(
+                  avatar: const Icon(Icons.event_busy, size: 18),
+                  label: Text('마감 없는 항목 ${noDue.length}개'),
+                  onPressed: () => _showNoDue(context, g, noDue),
+                ),
+            ],
           ),
         ),
+      ),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8),
         child: Row(
@@ -134,7 +157,7 @@ class CalendarPageState extends State<CalendarPage> {
                       if (day < 1 || day > days) return const SizedBox.shrink();
                       final d = DateTime(_month.year, _month.month, day);
                       final key = dateKey(d);
-                      final items = byDay[key] ?? const <Item>[];
+                      final items = calCellItems(byDay[key]);
                       return _DayCell(
                         day: day,
                         isToday: key == todayKey,
@@ -272,11 +295,10 @@ class _EventCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final card = Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       elevation: 0,
-      color: scheme.primary.withValues(alpha: .12),
+      color: eventColor(context, it.colorKey).withValues(alpha: .14),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -285,7 +307,7 @@ class _EventCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(width: 5, color: scheme.primary),
+              Container(width: 5, color: eventColor(context, it.colorKey)),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -307,7 +329,7 @@ class _EventCard extends StatelessWidget {
               ),
               Padding(
                 padding: const EdgeInsets.only(right: 12),
-                child: Center(child: Badge2('일정', color: scheme.primary)),
+                child: Center(child: Badge2('일정', color: eventColor(context, it.colorKey))),
               ),
             ],
           ),

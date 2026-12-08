@@ -4,6 +4,29 @@ import '../logic/graph.dart';
 import '../models/item.dart';
 import 'theme.dart';
 
+/// 달력 칸에 날짜별 할 일(마감)을 보일지. 끄면 일정만 보인다.
+final showCalTasks = ValueNotifier<bool>(true);
+const kShowCalTasks = 'cal_show_tasks';
+
+/// 달력 칸에 그릴 항목: 할 일 표시를 껐으면 일정만
+List<Item> calCellItems(List<Item>? items) => items == null
+    ? const []
+    : (showCalTasks.value
+          ? items
+          : [
+              for (final i in items)
+                if (i.isEvent) i,
+            ]);
+
+/// 날짜 빠른 선택 목록: (이름, 날짜)
+List<(String, DateTime)> duePresets([DateTime? now]) {
+  final t = now ?? DateTime.now();
+  final d = DateTime(t.year, t.month, t.day);
+  DateTime plus(int n) => DateTime(d.year, d.month, d.day + n);
+  final fri = (5 - d.weekday) % 7, mon = (8 - d.weekday) % 7 == 0 ? 7 : (8 - d.weekday) % 7;
+  return [('오늘', d), ('내일', plus(1)), ('모레', plus(2)), if (fri > 2) ('이번 주 금', plus(fri)), ('다음 주 월', plus(mon))];
+}
+
 /// 달력 칸 안의 한 줄: 일정은 색을 채운 막대, 할 일 마감은 옅은 막대 + 체크 표시.
 class CalChip extends StatelessWidget {
   const CalChip({
@@ -31,8 +54,8 @@ class CalChip extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final Color bg, fg;
     if (it.isEvent) {
-      bg = scheme.primary;
-      fg = scheme.onPrimary;
+      bg = eventColor(context, it.colorKey);
+      fg = ThemeData.estimateBrightnessForColor(bg) == Brightness.dark ? Colors.white : const Color(0xFF16201C);
     } else if (done) {
       bg = scheme.onSurface.withValues(alpha: .07);
       fg = Tone.muted(context);

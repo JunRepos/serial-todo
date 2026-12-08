@@ -25,6 +25,9 @@ class _DeskTodoState extends State<DeskTodo> {
   final _focus = FocusNode();
   bool _showDone = false;
 
+  /// 새 할 일에 붙일 날짜 (없으면 날짜 없이)
+  String? _due;
+
   /// 펼쳐 둔 것들: 목표 id, 접은 프로젝트는 '-id', 접은 구역은 '#이름'
   // 이 창은 shared_preferences를 쓰지 않는다(캘린더 창의 저장 내용을 덮어쓰게 된다)
   static const _kOpen = 'open';
@@ -84,7 +87,8 @@ class _DeskTodoState extends State<DeskTodo> {
   void _submit() {
     final t = _c.text.trim();
     if (t.isEmpty) return;
-    DeskScope.of(context).add(t, today: true);
+    // 그냥 할 일로 넣는다. 날짜를 골랐으면 그 날짜로(★ 오늘은 목록에서 따로 고른다).
+    DeskScope.of(context).add(t, due: _due);
     _c.clear();
     _focus.requestFocus();
   }
@@ -97,14 +101,14 @@ class _DeskTodoState extends State<DeskTodo> {
 
     if (!data.ready) {
       return DeskFrame(
-        title: const Text('오늘 할 일'),
+        title: const Text('할 일'),
         subtitle: Text(date),
         child: const Center(child: CircularProgressIndicator()),
       );
     }
     if (!data.signedIn) {
       return DeskFrame(
-        title: const Text('오늘 할 일'),
+        title: const Text('할 일'),
         subtitle: Text(date),
         child: Center(
           child: Padding(
@@ -160,6 +164,11 @@ class _DeskTodoState extends State<DeskTodo> {
         if (e.isEvent) e,
     ];
 
+    // ★는 아니지만 날짜가 오늘이거나 지난 것은 따로 모은다
+    bool isUrgent(Item i) => (dday(i.due) ?? 1) <= 0;
+    final urgent = [...lists.ready.where(isUrgent), ...lists.wait.where(isUrgent)];
+    final ready = lists.ready.where((i) => !isUrgent(i)).toList();
+
     // 계열: 하위가 있고 아직 끝나지 않은 목표
     final series = [
       for (final goal in g.orderedGoals())
@@ -167,7 +176,7 @@ class _DeskTodoState extends State<DeskTodo> {
     ];
 
     return DeskFrame(
-      title: const Text('오늘 할 일'),
+      title: const Text('할 일'),
       subtitle: Text(remaining == 0 ? date : '$date · $remaining개 남음'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -195,16 +204,17 @@ class _DeskTodoState extends State<DeskTodo> {
                 if (lists.today.isEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                    child: Text(
-                      '아래 목록의 ☆를 눌러 오늘 할 일을 골라 보세요.',
-                      style: TextStyle(fontSize: 12.5, color: Tone.muted(context)),
-                    ),
+                    child: Text('☆를 누르면 오늘 할 일로 올라옵니다.', style: TextStyle(fontSize: 12.5, color: Tone.muted(context))),
                   ),
-                for (final it in lists.today) _row(DeskItemRow(it: it, graph: g)),
-                if (lists.ready.isNotEmpty) ...[
-                  foldable('바로 할 수 있음', lists.ready.length, !_open.contains('#ready'), () => _flip('#ready')),
+                for (final it in lists.today) _row(DeskItemRow(it: it, graph: g, dateButton: true)),
+                if (urgent.isNotEmpty) ...[
+                  section('오늘 마감 · 지난 마감', urgent.length),
+                  for (final it in urgent) _row(DeskItemRow(it: it, graph: g, dateButton: true)),
+                ],
+                if (ready.isNotEmpty) ...[
+                  foldable('바로 할 수 있음', ready.length, !_open.contains('#ready'), () => _flip('#ready')),
                   if (!_open.contains('#ready'))
-                    for (final it in lists.ready.take(30)) _row(DeskItemRow(it: it, graph: g)),
+                    for (final it in ready.take(30)) _row(DeskItemRow(it: it, graph: g, dateButton: true)),
                 ],
                 if (series.isNotEmpty) ...[
                   section('계열', series.length),
@@ -227,7 +237,7 @@ class _DeskTodoState extends State<DeskTodo> {
                 if (doneToday.isNotEmpty) ...[
                   foldable('오늘 끝냄', doneToday.length, _showDone, () => setState(() => _showDone = !_showDone)),
                   if (_showDone)
-                    for (final it in doneToday) _row(DeskItemRow(it: it, graph: g)),
+                    for (final it in doneToday) _row(DeskItemRow(it: it, graph: g, dateButton: true)),
                 ],
               ],
             ),
@@ -241,11 +251,13 @@ class _DeskTodoState extends State<DeskTodo> {
                     controller: _c,
                     focusNode: _focus,
                     onTap: DeskNative.activate,
-                    decoration: const InputDecoration(hintText: '오늘 할 일 추가', isDense: true),
+                    decoration: const InputDecoration(hintText: '할 일 추가', isDense: true),
                     onSubmitted: (_) => _submit(),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
+                DeskDateButton(due: _due, label: true, onPick: (d) => setState(() => _due = d)),
+                const SizedBox(width: 6),
                 ListenableBuilder(
                   listenable: _c,
                   builder: (context, _) =>

@@ -47,6 +47,12 @@ class FakeData extends DeskData {
   }
 
   @override
+  void setDue(String id, String? due) {
+    _items.firstWhere((e) => e.id == id).due = due;
+    notifyListeners();
+  }
+
+  @override
   void add(String title, {String? due, bool today = false, bool event = false}) {
     added.add((title, due, today, event));
     _items.add(
@@ -92,7 +98,7 @@ void main() {
         final data = FakeData(_items());
         await t.pumpWidget(_wrap(data, const DeskTodo(), b));
         await t.pump();
-        expect(find.text('오늘 할 일'), findsOneWidget);
+        expect(find.text('할 일'), findsOneWidget);
         if (size.height > 300) {
           expect(find.text('숙소 예약'), findsOneWidget);
           expect(find.text('짐 싸기'), findsOneWidget);
@@ -129,14 +135,14 @@ void main() {
     await t.pump();
     expect(data.graph.byId.values.where((e) => e.today && e.status != 'done').length, 1);
 
-    // 추가 버튼은 비어 있으면 꺼져 있고, 쓰면 오늘 할 일로 추가된다
+    // 추가 버튼은 비어 있으면 꺼져 있고, 쓰면 (날짜 없는) 할 일로 추가된다
     final btn = find.widgetWithText(FilledButton, '추가');
     expect(t.widget<FilledButton>(btn).onPressed, isNull);
     await t.enterText(find.byType(TextField), '보고서 쓰기');
     await t.pump();
     await t.tap(btn);
     await t.pump();
-    expect(data.added.single, ('보고서 쓰기', null, true, false));
+    expect(data.added.single, ('보고서 쓰기', null, false, false)); // ★ 없이 그냥 할 일로
     expect(find.text('보고서 쓰기'), findsOneWidget);
   });
 
@@ -202,6 +208,53 @@ void main() {
     await t.tap(find.text('예약'));
     await t.pump();
     expect(find.text('숙소'), findsNothing);
+  });
+
+  testWidgets('할 일 창: 날짜를 골라 추가하고, 줄에서 날짜를 바꾼다 · 캘린더에서 할 일 표시 끄기', (t) async {
+    t.view.physicalSize = const Size(360, 600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final data = FakeData([Item(id: 'x', title: '출결 서류 확인', sort: 1)]);
+    await t.pumpWidget(_wrap(data, const DeskTodo(), Brightness.light));
+    await t.pump();
+
+    // 추가 줄의 날짜 버튼 → 내일
+    await t.tap(find.byTooltip('날짜 정하기').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('내일'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), '창체 셋팅');
+    await t.pump();
+    await t.tap(find.widgetWithText(FilledButton, '추가'));
+    await t.pump();
+    final tomorrow = dateKey(DateTime.now().add(const Duration(days: 1)));
+    expect(data.added.single, ('창체 셋팅', tomorrow, false, false));
+
+    // 목록 줄의 날짜 버튼 → 오늘: '오늘 마감' 구역으로 올라온다
+    await t.tap(find.byTooltip('날짜 정하기').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('오늘'));
+    await t.pumpAndSettle();
+    expect(data.graph['x']!.due, dateKey(DateTime.now()));
+    expect(find.text('오늘 마감 · 지난 마감  1'), findsOneWidget);
+
+    // 캘린더: 할 일 표시를 끄면 칸에는 일정만
+    t.view.physicalSize = const Size(560, 480);
+    final cal = FakeData([
+      Item(id: 't', title: '마감 할 일', sort: 1, due: dateKey(DateTime.now())),
+      Item(id: 'e', title: '회의', level: Item.eventLevel, due: dateKey(DateTime.now())),
+    ]);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(_wrap(cal, const DeskCalendar(), Brightness.light));
+    await t.pump();
+    expect(find.text('마감 할 일'), findsOneWidget);
+    await t.tap(find.byTooltip('날짜별 할 일 숨기기 (일정만 보기)'));
+    await t.pump();
+    expect(find.text('마감 할 일'), findsNothing);
+    expect(find.text('회의'), findsOneWidget);
+    await t.tap(find.byTooltip('날짜별 할 일 보이기'));
+    await t.pump();
+    expect(find.text('마감 할 일'), findsOneWidget);
   });
 
   testWidgets('메모 창: 적으면 저장되고, 마크다운으로 보이고, 체크박스를 누를 수 있다', (t) async {

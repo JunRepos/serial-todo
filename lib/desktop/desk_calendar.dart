@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../logic/graph.dart';
 import '../models/item.dart';
+import '../ui/app_scope.dart';
 import '../ui/auth_page.dart';
 import '../ui/cal_chips.dart';
 import '../ui/common.dart';
@@ -30,6 +31,28 @@ class _DeskCalendarState extends State<DeskCalendar> {
   double _wheel = 0;
   DateTime _wheelAt = DateTime(2000);
 
+  bool _loadedPrefs = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loadedPrefs) return;
+    _loadedPrefs = true;
+    final prefs = context.getInheritedWidgetOfExactType<AppScope>()?.prefs;
+    showCalTasks.value = prefs?.getBool(kShowCalTasks) ?? true;
+    showCalTasks.addListener(_onToggle);
+  }
+
+  void _onToggle() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    showCalTasks.removeListener(_onToggle);
+    super.dispose();
+  }
+
   void _shift(int n) => setState(() {
     _following = false;
     _month = DateTime(_month.year, _month.month + n);
@@ -44,6 +67,7 @@ class _DeskCalendarState extends State<DeskCalendar> {
     final now = DateTime.now();
     if (_following) _month = DateTime(now.year, now.month);
     final isThisMonth = _month.year == now.year && _month.month == now.month;
+    final roomy = MediaQuery.sizeOf(context).width >= 400;
     return DeskFrame(
       title: Text(DateFormat('yyyy년 M월', 'ko').format(_month)),
       actions: [
@@ -53,25 +77,39 @@ class _DeskCalendarState extends State<DeskCalendar> {
             style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
             child: const Text('오늘'),
           ),
+        // 창이 좁으면 덜 쓰는 버튼(할 일 표시·로그아웃)은 접는다
+        if (roomy)
+          ValueListenableBuilder<bool>(
+            valueListenable: showCalTasks,
+            builder: (context, on, _) => DeskIconButton(
+              icon: on ? Icons.task_alt : Icons.remove_done,
+              tooltip: on ? '날짜별 할 일 숨기기 (일정만 보기)' : '날짜별 할 일 보이기',
+              onTap: () {
+                showCalTasks.value = !on;
+                context.getInheritedWidgetOfExactType<AppScope>()?.prefs.setBool(kShowCalTasks, !on);
+              },
+            ),
+          ),
         DeskIconButton(icon: Icons.chevron_left, tooltip: '지난달', onTap: () => _shift(-1)),
         DeskIconButton(icon: Icons.chevron_right, tooltip: '다음달', onTap: () => _shift(1)),
-        DeskIconButton(
-          icon: Icons.logout,
-          tooltip: '로그아웃',
-          onTap: () async {
-            final ok = await showDialog<bool>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: const Text('로그아웃할까요?'),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
-                  FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('로그아웃')),
-                ],
-              ),
-            );
-            if (ok == true) await Supabase.instance.client.auth.signOut();
-          },
-        ),
+        if (roomy)
+          DeskIconButton(
+            icon: Icons.logout,
+            tooltip: '로그아웃',
+            onTap: () async {
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('로그아웃할까요?'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
+                    FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('로그아웃')),
+                  ],
+                ),
+              );
+              if (ok == true) await Supabase.instance.client.auth.signOut();
+            },
+          ),
       ],
       // 마우스 휠로 달 넘기기
       child: Listener(
@@ -147,7 +185,7 @@ class _MonthGrid extends StatelessWidget {
                                   day: d,
                                   inMonth: d.month == month.month,
                                   today: key == todayKey,
-                                  items: byDue[key] ?? const [],
+                                  items: calCellItems(byDue[key]),
                                   graph: graph,
                                   onTap: () => onDay(d),
                                   scheme: scheme,
@@ -363,7 +401,6 @@ class DeskEventRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return InkWell(
       borderRadius: BorderRadius.circular(8),
       onTap: onOpen == null ? null : () => onOpen!(context, it.id),
@@ -377,7 +414,10 @@ class DeskEventRow extends StatelessWidget {
                 child: Container(
                   width: 4,
                   height: 20,
-                  decoration: BoxDecoration(color: scheme.primary, borderRadius: BorderRadius.circular(2)),
+                  decoration: BoxDecoration(
+                    color: eventColor(context, it.colorKey),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
             ),
@@ -397,7 +437,17 @@ class DeskEventRow extends StatelessWidget {
 
 /// 위젯 공용 항목 줄: 완료 체크 · 제목/경로 · 배지 · ★
 class DeskItemRow extends StatelessWidget {
-  const DeskItemRow({super.key, required this.it, required this.graph, this.onOpen, this.showPath = true});
+  const DeskItemRow({
+    super.key,
+    required this.it,
+    required this.graph,
+    this.onOpen,
+    this.showPath = true,
+    this.dateButton = false,
+  });
+
+  /// 날짜를 정하는 버튼을 보일지 (할 일 창)
+  final bool dateButton;
   final Item it;
   final Graph graph;
   final Future<void> Function(BuildContext, String)? onOpen;
@@ -463,6 +513,7 @@ class DeskItemRow extends StatelessWidget {
                 ],
               ),
             ),
+            if (dateButton && !done) DeskDateButton(due: it.due, onPick: (d) => data.setDue(it.id, d)),
             if (leaf && !done)
               IconButton(
                 tooltip: it.today ? '오늘 할 일에서 빼기' : '오늘 할 일로',
@@ -477,6 +528,77 @@ class DeskItemRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 날짜 정하기 버튼: 빠른 선택(오늘·내일…)과 날짜 고르기, 지우기.
+/// [label]을 주면 글자가 있는 버튼으로(추가 줄), 없으면 작은 아이콘으로(목록 줄) 그린다.
+class DeskDateButton extends StatelessWidget {
+  const DeskDateButton({super.key, required this.due, required this.onPick, this.label = false});
+  final String? due;
+  final void Function(String? due) onPick;
+  final bool label;
+
+  @override
+  Widget build(BuildContext context) {
+    final has = due != null && due!.isNotEmpty;
+    final color = has ? Theme.of(context).colorScheme.primary : Tone.muted(context);
+    final short = has ? DateFormat('M/d').format(DateTime.tryParse(due!) ?? DateTime.now()) : '날짜';
+    return PopupMenuButton<String>(
+      tooltip: has ? '날짜 바꾸기 ($due)' : '날짜 정하기',
+      padding: EdgeInsets.zero,
+      onSelected: (v) async {
+        if (v == 'none') return onPick(null);
+        if (v != 'pick') return onPick(v);
+        final now = DateTime.now();
+        final small = MediaQuery.sizeOf(context).height < 560 || MediaQuery.sizeOf(context).width < 340;
+        final d = await showDatePicker(
+          context: context,
+          initialDate: DateTime.tryParse(due ?? '') ?? now,
+          firstDate: DateTime(now.year - 2),
+          lastDate: DateTime(now.year + 10),
+          // 창이 작으면 달력 대신 날짜를 적는 작은 창으로
+          initialEntryMode: small ? DatePickerEntryMode.inputOnly : DatePickerEntryMode.calendar,
+        );
+        if (d != null) onPick(dateKey(d));
+      },
+      itemBuilder: (_) => [
+        for (final (name, d) in duePresets())
+          PopupMenuItem(
+            value: dateKey(d),
+            height: 36,
+            child: Row(
+              children: [
+                Expanded(child: Text(name)),
+                Text(DateFormat('M/d (E)', 'ko').format(d), style: TextStyle(fontSize: 12, color: Tone.muted(context))),
+              ],
+            ),
+          ),
+        const PopupMenuItem(value: 'pick', height: 36, child: Text('날짜 고르기…')),
+        if (has) const PopupMenuItem(value: 'none', height: 36, child: Text('날짜 지우기')),
+      ],
+      child: label
+          ? Container(
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(10)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.event_outlined, size: 16, color: color),
+                  const SizedBox(width: 4),
+                  Text(
+                    short,
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: color),
+                  ),
+                ],
+              ),
+            )
+          : Padding(
+              padding: const EdgeInsets.all(6),
+              child: Icon(has ? Icons.event : Icons.event_outlined, size: 17, color: color),
+            ),
     );
   }
 }
