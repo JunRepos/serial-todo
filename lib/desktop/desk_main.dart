@@ -15,6 +15,7 @@ import 'desk_bridge.dart';
 import 'desk_calendar.dart';
 import 'desk_memo.dart';
 import 'desk_todo.dart';
+import 'updater.dart';
 
 /// 윈도우 바탕화면 위젯 진입점. 네이티브가 창마다 `--desk=calendar|todo|memo`로 엔진을 띄운다.
 /// 캘린더 창이 로그인·동기화를 맡고, 할 일 창은 중계로 데이터를 받는다.
@@ -55,6 +56,8 @@ Future<void> deskMain(List<String> args, {required String url, required String a
   final data = RepoData(repo);
   // 위젯이 떠 있는 동안 일정 알림 시각이 되면 윈도우 알림을 띄운다
   NotifSync.watch(() => repo.graph);
+  // 새 버전이 나왔는지 확인(설치 프로그램으로 설치한 경우 눌러서 업데이트)
+  Updater.instance.start();
   runApp(
     AppScope(
       repo: repo,

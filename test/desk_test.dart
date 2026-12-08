@@ -8,6 +8,7 @@ import 'package:serial_todo/desktop/desk_main.dart';
 import 'package:serial_todo/desktop/desk_memo.dart';
 import 'package:serial_todo/desktop/desk_store.dart';
 import 'package:serial_todo/desktop/memo_markdown.dart';
+import 'package:serial_todo/desktop/updater.dart';
 import 'package:serial_todo/desktop/desk_todo.dart';
 import 'package:serial_todo/logic/graph.dart';
 import 'package:serial_todo/models/item.dart';
@@ -343,6 +344,42 @@ void main() {
     expect(find.text('print(1)'), findsOneWidget);
     expect(find.textContaining('**', findRichText: true), findsNothing);
     expect(find.textContaining('example.com', findRichText: true), findsNothing);
+  });
+
+  test('업데이트 확인: 더 새 버전이고 설치 프로그램이 붙어 있을 때만 알린다', () {
+    Map<String, dynamic> rel(String tag, List<String> assets) => {
+      'tag_name': tag,
+      'assets': [
+        for (final n in assets) {'name': n, 'browser_download_url': 'https://example.com/$n'},
+      ],
+    };
+    final u = Updater.parse(rel('v1.0.12', ['serial-todo.apk', 'serial-todo-setup.exe']), 11);
+    expect(u!.version, '1.0.12');
+    expect(u.setupUrl, 'https://example.com/serial-todo-setup.exe');
+    expect(Updater.parse(rel('v1.0.11', ['serial-todo-setup.exe']), 11), isNull); // 같은 버전
+    expect(Updater.parse(rel('v1.0.9', ['serial-todo-setup.exe']), 11), isNull); // 옛 버전
+    expect(Updater.parse(rel('v1.0.12', ['serial-todo-windows.zip']), 11), isNull); // 설치 프로그램 없음
+    expect(Updater.parse(rel('nightly', ['serial-todo-setup.exe']), 11), isNull);
+  });
+
+  testWidgets('업데이트 안내 줄: 새 버전이 있으면 캘린더 창에 뜬다', (t) async {
+    t.view.physicalSize = const Size(520, 460);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(_wrap(FakeData(_items()), const DeskCalendar(), Brightness.light));
+    await t.pump();
+    expect(find.text('업데이트'), findsNothing);
+    Updater.instance
+      ..info = const UpdateInfo(99, 'https://example.com/x.exe')
+      ..state = UpdateState.available
+      ..notifyListeners();
+    await t.pump();
+    expect(find.text('새 버전 1.0.99이 나왔어요.'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, '업데이트'), findsOneWidget);
+    Updater.instance
+      ..info = null
+      ..state = UpdateState.idle
+      ..notifyListeners();
   });
 
   testWidgets('로그인 전: 할 일 창은 캘린더 창으로 안내', (t) async {

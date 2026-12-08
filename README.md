@@ -5,7 +5,7 @@
 
 - 웹: https://junrepos.github.io/serial-todo/
 - 안드로이드 APK: [Releases](https://github.com/JunRepos/serial-todo/releases/latest) → `serial-todo.apk`
-- 윈도우 바탕화면 위젯: [Releases](https://github.com/JunRepos/serial-todo/releases/latest) → `serial-todo-windows.zip`
+- 윈도우 바탕화면 위젯: [Releases](https://github.com/JunRepos/serial-todo/releases/latest) → `serial-todo-setup.exe` (설치 프로그램) 또는 `serial-todo-windows.zip` (압축본)
 
 ## 사용
 
@@ -36,7 +36,10 @@
 
 ### 윈도우 바탕화면 위젯
 
-1. Releases에서 `serial-todo-windows.zip`을 받아 원하는 폴더에 압축을 풀고 `할일이많아.exe`를 실행합니다.
+1. Releases에서 `serial-todo-setup.exe`를 받아 실행합니다. 서명이 없는 프로그램이라 "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누릅니다.
+   - 설치한 뒤에는 새 버전이 나오면 캘린더 창 위쪽에 안내가 뜨고, **업데이트**를 누르면 받아서 설치한 뒤 다시 켜집니다.
+   - 예전에 압축을 풀어 쓰던 경우에도 그대로 설치하면 됩니다. 로그인·창 위치·메모는 유지되고, 예전 폴더는 지워도 됩니다.
+   - 설치 없이 쓰려면 `serial-todo-windows.zip`을 풀어 `할일이많아.exe`를 실행합니다(이 경우 업데이트는 직접 덮어쓰기).
 2. **캘린더**, **오늘 할 일**, **메모** 창이 바탕화면에 붙어 뜹니다. 다른 창 뒤에 머물고, Win+D(바탕 화면 보기)에도 사라지지 않습니다.
 3. 캘린더 창에서 로그인합니다. 할 일 창은 캘린더 창의 로그인을 함께 씁니다.
 4. 창 위쪽 제목줄을 끌어 옮기고, 오른쪽 아래 모서리를 끌어 크기를 바꿉니다. 위치·크기는 기억됩니다.

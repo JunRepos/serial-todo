@@ -14,6 +14,7 @@ import '../ui/item_sheet.dart';
 import '../ui/theme.dart';
 import 'desk_frame.dart';
 import 'desk_main.dart';
+import 'updater.dart';
 
 /// 바탕화면 캘린더: 월간 달력 칸마다 그날 일정과 마감인 할 일을 색 막대로 보여 준다.
 class DeskCalendar extends StatefulWidget {
@@ -70,6 +71,8 @@ class _DeskCalendarState extends State<DeskCalendar> {
     final roomy = MediaQuery.sizeOf(context).width >= 400;
     return DeskFrame(
       title: Text(DateFormat('yyyy년 M월', 'ko').format(_month)),
+      // 어느 버전을 쓰고 있는지 한눈에
+      subtitle: appBuild > 0 ? const Text('버전 1.0.$appBuild') : null,
       actions: [
         if (!isThisMonth)
           TextButton(
@@ -124,7 +127,14 @@ class _DeskCalendarState extends State<DeskCalendar> {
             _wheelAt = t;
           }
         },
-        child: _MonthGrid(month: _month, graph: data.graph, onDay: (d) => showDayDialog(context, d)),
+        child: Column(
+          children: [
+            const UpdateBanner(),
+            Expanded(
+              child: _MonthGrid(month: _month, graph: data.graph, onDay: (d) => showDayDialog(context, d)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -599,6 +609,58 @@ class DeskDateButton extends StatelessWidget {
               padding: const EdgeInsets.all(6),
               child: Icon(has ? Icons.event : Icons.event_outlined, size: 17, color: color),
             ),
+    );
+  }
+}
+
+/// 새 버전이 있으면 캘린더 창 위쪽에 뜨는 한 줄. 누르면 받아서 설치하고 다시 켠다.
+class UpdateBanner extends StatelessWidget {
+  const UpdateBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final u = Updater.instance;
+    return ListenableBuilder(
+      listenable: u,
+      builder: (context, _) {
+        final info = u.info;
+        if (info == null || u.state == UpdateState.idle) return const SizedBox.shrink();
+        final scheme = Theme.of(context).colorScheme;
+        final busy = u.state == UpdateState.downloading;
+        final text = switch (u.state) {
+          UpdateState.downloading => '새 버전을 받는 중… ${(u.progress * 100).round()}%',
+          UpdateState.failed => '업데이트를 받지 못했어요. 다시 해 보세요.',
+          _ => '새 버전 ${info.version}이 나왔어요.',
+        };
+        return Container(
+          margin: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+          padding: const EdgeInsets.only(left: 12, right: 4),
+          decoration: BoxDecoration(
+            color: scheme.primary.withValues(alpha: .14),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.system_update_alt, size: 16, color: scheme.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
+              ),
+              if (busy)
+                const Padding(
+                  padding: EdgeInsets.all(10),
+                  child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                )
+              else
+                TextButton(
+                  onPressed: u.install,
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                  child: Text(u.state == UpdateState.failed ? '다시 시도' : '업데이트'),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
